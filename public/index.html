@@ -86,10 +86,10 @@ body:not(.in) .top,body:not(.in) main{display:none}
      <div class="mlabel">This class</div>
      <input id="mname" placeholder="Class name" aria-label="Rename class">
      <button data-act="copyWork">Copy HW &amp; tests as text</button>
-     <button data-act="clearMarks">Clear all HW &amp; tests</button>
+     <button data-act="clearMarks">Clear all homework</button>
      <button data-act="delClass" class="danger">Delete this class</button>
      <div class="mlabel">Add a class</div>
-     <div class="mrow"><input id="mnew" placeholder="e.g. 10th" aria-label="New class name"><button class="addbtn" data-act="addClass">Add</button></div>
+     <div class="mrow"><input id="mnew" placeholder="Class name" aria-label="New class name"><button class="addbtn" data-act="addClass">Add</button></div>
      <hr>
      <button id="install" class="hidden">Install app</button>
      <button id="out">Sign out</button>
@@ -114,7 +114,9 @@ main{padding:4px 0 110px}
 .sname{font-size:17px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chev{width:9px;height:9px;border-right:2.5px solid var(--mute);border-bottom:2.5px solid var(--mute);transform:rotate(-45deg);transition:transform .2s;margin-right:4px}
 details[open]>summary .chev{transform:rotate(45deg)}
-.gsum{grid-column:-3/-1;display:grid;gap:2px;font-size:14px;color:var(--mute)}
+.gsum{grid-column:-3/-1;display:grid;}
+.gsum:empty{display:none}
+.gsum{gap:2px;font-size:14px;color:var(--mute)}
 .gsum span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gsum b{font-weight:800;margin-right:4px}
 .gsum .h b{color:var(--hwInk)}.gsum .t b{color:var(--tsInk)}
@@ -297,31 +299,29 @@ $('mnew').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();document.querySel
 /* ---------- groups ---------- */
 function when(s){const d=parse(s);if(!d)return '';const n=Math.round((d-parse(ymd(new Date())))/864e5);return n===0?'Today':n===1?'Tomorrow':n===-1?'Yesterday':n>0?`In ${n} days`:`${-n} days ago`}
 function stamp(d){if(!d)return '';const w=when(d);return 'Set '+(w==='Today'||w==='Yesterday'?w.toLowerCase():parse(d).toLocaleDateString([],{day:'numeric',month:'short'}))}
-function gsum(g){const h=String(g.hw||'').trim(),t=String(g.test||'').trim();
- return (h?`<span class="h"><b>HW</b>${esc(h)}</span>`:'')+(t?`<span class="t"><b>Test</b>${esc(t)}</span>`:'')+(!h&&!t?'<span>Nothing set yet</span>':'')}
+function gsum(g){const h=String(g.hw||'').trim();return h?`<span class="h"><b>HW</b>${esc(h)}</span>`:''}
 function students(){
  const c=C();let all=0;
  c.groups.forEach(g=>{byId[g.id]=g;all+=g.students.length;g.students.forEach(s=>byId[s.id]=s)});
- return `<p class="meta">${plural(c.groups.length,'group')} · ${plural(all,'student')} · tap a group to set HW or a test</p>`+
+ return `<p class="meta">${plural(c.groups.length,'group')} · ${plural(all,'student')}</p>`+
  '<div data-list="groups" data-item=".card">'+c.groups.map(g=>`<details class="card drag" data-id="${esc(g.id)}" data-gid="${esc(g.id)}" data-k="g:${esc(g.id)}"${isOpen('g:'+g.id)}>
   <summary><span class="grip h-groups" aria-label="Drag to reorder" title="Drag to reorder">⋮⋮</span><span class="sname">${esc(g.name||'Untitled group')}</span><span class="chev"></span><span class="gsum">${gsum(g)}</span></summary>
   <div class="body">
-   <label class="fld hwf"><span class="fl">Homework <em class="stamp">${esc(stamp(g.hwAt))}</em></span><textarea rows="1" data-f="hw" placeholder="e.g. Ch 2 exercise Q1–10" aria-label="Homework for ${esc(g.name)}">${esc(g.hw||'')}</textarea></label>
-   <label class="fld tsf"><span class="fl">Test <em class="stamp">${esc(stamp(g.testAt))}</em></span><textarea rows="1" data-f="test" placeholder="e.g. Ch 1 short test, Monday" aria-label="Test for ${esc(g.name)}">${esc(g.test||'')}</textarea></label>
+   <label class="fld hwf"><span class="fl">Homework <em class="stamp">${esc(stamp(g.hwAt))}</em></span><textarea rows="1" data-f="hw" aria-label="Homework for ${esc(g.name)}">${esc(g.hw||'')}</textarea></label>
    <details class="inner" data-k="s:${esc(g.id)}"${isOpen('s:'+g.id)}><summary>Students (${g.students.length})<span class="chev"></span></summary>
-    <div class="kids" data-list="students" data-item=".kid" data-gid="${esc(g.id)}">${g.students.map(s=>`<span class="kid" data-id="${esc(s.id)}"><span class="grip h-students" aria-label="Drag to reorder" title="Drag to reorder">⋮⋮</span><input data-f="name" value="${esc(s.name)}" size="${Math.max(3,String(s.name).length)}" aria-label="Student name"><button data-act="delStudent" aria-label="Remove ${esc(s.name)}">×</button></span>`).join('')||'<span class="meta" style="margin:0">No students yet</span>'}</div>
-    <div class="addrow"><input placeholder="Add student name" aria-label="Add student to ${esc(g.name)}"><button class="addbtn" data-act="addStudent">Add</button></div>
+    <div class="kids" data-list="students" data-item=".kid" data-gid="${esc(g.id)}">${g.students.map(s=>`<span class="kid" data-id="${esc(s.id)}"><span class="grip h-students" aria-label="Drag to reorder" title="Drag to reorder">⋮⋮</span><input data-f="name" value="${esc(s.name)}" size="${Math.max(3,String(s.name).length)}" aria-label="Student name"><button data-act="delStudent" aria-label="Remove ${esc(s.name)}">×</button></span>`).join('')}</div>
+    <div class="addrow"><input placeholder="Add student" aria-label="Add student to ${esc(g.name)}"><button class="addbtn" data-act="addStudent">Add</button></div>
    </details>
    <div class="gfoot"><input data-f="name" value="${esc(g.name)}" aria-label="Group name" placeholder="Group name"><button class="danger" data-act="delGroup">Delete group</button></div>
   </div>
  </details>`).join('')+'</div>'+
- `<div class="addrow adder"><input placeholder="Add a group, e.g. Morning batch" aria-label="New group name"><button class="addbtn" data-act="addGroup">Add</button></div>`;
+ `<div class="addrow adder"><input placeholder="Add group" aria-label="New group name"><button class="addbtn" data-act="addGroup">Add</button></div>`;
 }
 
 /* ---------- topics ---------- */
 function topics(){
  const c=C();const subs=c.topics.reduce((a,t)=>a+t.subs.length,0),done=c.topics.reduce((a,t)=>a+t.subs.filter(s=>s.done).length,0),pct=subs?Math.round(done/subs*100):0;
- return (c.topics.length?`<div class="overall"><b>${pct}%</b><span>of syllabus covered · ${done}/${subs} sub-topics</span><div class="prog"><i style="width:${pct}%"></i></div></div>`:`<div class="empty">No topics yet. Add a chapter below, then open it to add sub-topics.</div>`)+
+ return (c.topics.length?`<div class="overall"><b>${pct}%</b><span>of syllabus covered · ${done}/${subs} sub-topics</span><div class="prog"><i style="width:${pct}%"></i></div></div>`:'')+
  '<div data-list="topics" data-item=".card">'+c.topics.map(t=>{byId[t.id]=t;const d=t.subs.filter(s=>s.done).length,p=t.subs.length?d/t.subs.length*100:0;return `<details class="card drag" data-id="${esc(t.id)}" data-gid="${esc(t.id)}" data-k="t:${esc(t.id)}"${isOpen('t:'+t.id)}>
   <summary><span class="grip h-topics" aria-label="Drag to reorder" title="Drag to reorder">⋮⋮</span><span class="sname">${esc(t.name||'Untitled topic')}</span><span class="cnt">${d}/${t.subs.length} <span class="chev" style="display:inline-block;margin-left:6px"></span></span><span class="prog"><i style="width:${p}%"></i></span></summary>
   <div class="body">
@@ -330,7 +330,7 @@ function topics(){
    <div class="gfoot"><input data-f="name" value="${esc(t.name)}" aria-label="Topic name" placeholder="Topic name"><button class="danger" data-act="delTopic">Delete topic</button></div>
   </div>
  </details>`}).join('')+'</div>'+
- `<div class="addrow adder"><input placeholder="Add a topic, e.g. Ch 3 · Dynamics" aria-label="New topic"><button class="addbtn" data-act="addTopic">Add</button></div>`;
+ `<div class="addrow adder"><input placeholder="Add topic" aria-label="New topic"><button class="addbtn" data-act="addTopic">Add</button></div>`;
 }
 
 /* ---------- tests ---------- */
@@ -344,17 +344,17 @@ function tests(){
  <details class="card" data-k="newtest"${isOpen('newtest')}><summary><span class="sname">+ Schedule a test</span><span class="chev"></span></summary>
   <div class="form" id="tform">
    <input type="date" id="tdate" value="${addDays(1)}" aria-label="Test date">
-   <input id="ttitle" placeholder="Test title or chapter" aria-label="Test title">
-   <input id="twho" list="whos" placeholder="Which group (All students, Regular…)" aria-label="Which students">
+   <input id="ttitle" placeholder="Title" aria-label="Test title">
+   <input id="twho" list="whos" placeholder="Group" aria-label="Which students">
    <button data-act="addTest">Add to schedule</button>
   </div>
  </details>
- <div class="lbl">Upcoming</div>${up.length?`<div class="tlist">${up.map(row).join('')}</div>`:'<div class="empty">No upcoming tests.</div>'}
+ ${up.length?'<div class="lbl">Upcoming</div>':''}${up.length?`<div class="tlist">${up.map(row).join('')}</div>`:''}
  ${past.length?`<details class="card" data-k="past"${isOpen('past')}><summary><span class="sname">Past tests (${past.length})</span><span class="chev"></span></summary><div>${past.map(row).join('')}</div></details>`:''}`;
 }
 
 /* ---------- notes ---------- */
-function notes(){const c=C();return `<div data-id="${esc(c.id)}"><textarea class="pad" data-f="notes" placeholder="Free notes for this class…" aria-label="Class notes">${esc(c.notes)}</textarea></div>`}
+function notes(){const c=C();return `<div data-id="${esc(c.id)}"><textarea class="pad" data-f="notes" aria-label="Class notes">${esc(c.notes)}</textarea></div>`}
 
 function render(){
  if(!D)return;byId={};const c=C();byId[c.id]=c;D.cur=c.id;renderTop();
@@ -391,8 +391,12 @@ document.addEventListener('click',e=>{
  if(a==='tab'){D.tab=b.dataset.k;render();scrollTo(0,0)}
  else if(a==='addClass'){const v=$('mnew').value.trim();$('mnew').value='';if(!v){toast('Type a class name first');return}const k={id:uid(),name:v,groups:[grp('Regular',[])],topics:[],tests:[],notes:''};D.classes.push(k);D.cur=k.id;D.tab='students';render();toast(`Added class “${v}”`)}
  else if(a==='delClass'){remember();D.classes=D.classes.filter(k=>k!==c);if(!D.classes.length)D.classes.push({id:uid(),name:'New class',groups:[grp('Regular',[])],topics:[],tests:[],notes:''});D.cur=D.classes[0].id;render();toast(`Deleted class “${c.name}”`,true)}
- else if(a==='clearMarks'){remember();c.groups.forEach(x=>{x.hw='';x.test='';x.hwAt='';x.testAt=''});render();toast('All HW and tests cleared',true)}
- else if(a==='copyWork'){const txt=`*${c.name}* — ${new Date().toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'})}\n\n`+c.groups.filter(x=>String(x.hw||'').trim()||String(x.test||'').trim()).map(x=>`*${x.name}*`+(String(x.hw||'').trim()?`\nHW: ${x.hw.trim()}`:'')+(String(x.test||'').trim()?`\nTest: ${x.test.trim()}`:'')).join('\n\n');
+ else if(a==='clearMarks'){remember();c.groups.forEach(x=>{x.hw='';x.hwAt=''});render();toast('All homework cleared',true)}
+ else if(a==='copyWork'){const today=parse(ymd(new Date()));
+  const hw=c.groups.filter(x=>String(x.hw||'').trim()).map(x=>`*${x.name}*\nHW: ${x.hw.trim()}`);
+  const ts=[...c.tests].filter(t=>parse(t.date)>=today).sort((p,q)=>String(p.date).localeCompare(String(q.date))).map(t=>`• ${parse(t.date).toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'})}: ${t.title}${String(t.who||'').trim()?' ('+t.who.trim()+')':''}`);
+  if(!hw.length&&!ts.length){toast('Nothing to copy yet');return}
+  const txt=`*${c.name}* — ${new Date().toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'})}`+(hw.length?'\n\n'+hw.join('\n\n'):'')+(ts.length?'\n\n*Upcoming tests*\n'+ts.join('\n'):'');
   navigator.clipboard.writeText(txt).then(()=>toast('Copied, ready to paste in WhatsApp'),()=>toast('Copy was blocked by this browser'))}
  else if(a==='delStudent'&&o&&g){remember();g.students=g.students.filter(s=>s!==o);render();toast(`Removed ${o.name||'student'}`,true)}
  else if(a==='addStudent'&&g){const v=val();if(v){g.students.push(st(v));opened.add('s:'+g.id);render();focusAdd(`[data-gid="${g.id}"] .inner .addrow input`)}}
@@ -403,7 +407,7 @@ document.addEventListener('click',e=>{
  else if(a==='tick'&&o){o.done=!o.done;render()}
  else if(a==='delSub'&&o&&g){remember();g.subs=g.subs.filter(x=>x!==o);render();toast('Sub-topic removed',true)}
  else if(a==='addSub'&&g){const v=val();if(v){g.subs.push({id:uid(),name:v,done:false});render();focusAdd(`[data-gid="${g.id}"] .body>.addrow input`)}}
- else if(a==='addTest'){const d=$('tdate').value,t=$('ttitle').value.trim();if(!d||!t){toast('Add a date and a title');(t?$('tdate'):$('ttitle')).focus();return}c.tests.push({id:uid(),date:d,title:t,who:$('twho').value.trim()||'All students'});opened.delete('newtest');render();toast('Test scheduled')}
+ else if(a==='addTest'){const d=$('tdate').value,t=$('ttitle').value.trim();if(!d||!t){toast('Add a date and a title');(t?$('tdate'):$('ttitle')).focus();return}c.tests.push({id:uid(),date:d,title:t,who:$('twho').value.trim()});opened.delete('newtest');render();toast('Test scheduled')}
  else if(a==='delTest'&&o){remember();c.tests=c.tests.filter(x=>x!==o);render();toast(`Deleted “${o.title}”`,true)}
 });
 }
