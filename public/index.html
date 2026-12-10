@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Note Pad">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Note Pad</title>
-<meta name="claude:search" content="A simple teacher's notebook app for the phone. Pick a class from a dropdown, then see its student groups as folding cards with the homework and test set for each, a syllabus checklist of topics and sub-topics, a test schedule and free notes. Signs in with Google and syncs between devices. Clean white cards with a yellow accent, like a tidy class register.">
+<meta name="claude:search" content="A simple drag-to-sort teacher's notebook app for the phone. Pick a class from a dropdown, then see its student groups as folding cards with the homework and test set for each, a syllabus checklist of topics and sub-topics, a test schedule and free notes. Signs in with Google and syncs between devices. Clean white cards with a yellow accent, like a tidy class register.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -106,10 +106,15 @@ main{padding:4px 0 110px}
 .meta{font-size:14px;color:var(--mute);margin:2px 2px 10px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:10px}
 .card>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:14px 14px 14px 16px}
+.card.drag>summary{grid-template-columns:auto minmax(0,1fr) auto;padding-left:4px}
+.grip{width:32px;min-height:40px;display:grid;place-items:center;color:var(--mute);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;font-size:18px;letter-spacing:-2px;line-height:1}
+.grip:active{cursor:grabbing}
+.sortghost{opacity:.35}
+.sortchosen{box-shadow:0 12px 28px -10px rgba(0,0,0,.35)}
 .sname{font-size:17px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chev{width:9px;height:9px;border-right:2.5px solid var(--mute);border-bottom:2.5px solid var(--mute);transform:rotate(-45deg);transition:transform .2s;margin-right:4px}
 details[open]>summary .chev{transform:rotate(45deg)}
-.gsum{grid-column:1/-1;display:grid;gap:2px;font-size:14px;color:var(--mute)}
+.gsum{grid-column:-3/-1;display:grid;gap:2px;font-size:14px;color:var(--mute)}
 .gsum span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gsum b{font-weight:800;margin-right:4px}
 .gsum .h b{color:var(--hwInk)}.gsum .t b{color:var(--tsInk)}
@@ -126,7 +131,9 @@ details[open]>summary .chev{transform:rotate(45deg)}
 .inner{border:1px solid var(--line);border-radius:12px}
 .inner>summary{display:flex;align-items:center;justify-content:space-between;padding:0 12px;min-height:46px;font-size:15px;font-weight:700}
 .kids{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px 10px}
-.kid{display:inline-flex;align-items:center;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding-left:12px}
+.kid{display:inline-flex;align-items:center;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding-left:0}
+.kid .grip{width:24px;min-height:36px;font-size:14px}
+.sub .grip{width:28px}
 .kid input{border:0;background:none;min-height:36px;width:auto;field-sizing:content;max-width:60vw;font-size:15px;font-weight:600;padding:0}
 .kid button{min-height:36px;width:34px;color:var(--mute);font-size:17px;font-weight:500;border-radius:999px}
 .addrow{display:flex;gap:6px}
@@ -145,10 +152,10 @@ details[open]>summary .chev{transform:rotate(45deg)}
 .overall{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px;margin-bottom:10px}
 .overall b{font-size:22px}
 .overall span{color:var(--mute);font-size:14px;margin-left:6px}
-.prog{height:6px;background:var(--soft);border-radius:9px;overflow:hidden;margin-top:8px;grid-column:1/-1}
+.prog{height:6px;background:var(--soft);border-radius:9px;overflow:hidden;margin-top:8px;grid-column:-3/-1}
 .prog i{display:block;height:100%;background:var(--ok);border-radius:9px}
 .cnt{font-size:14px;color:var(--mute);font-weight:700}
-.sub{display:grid;grid-template-columns:40px minmax(0,1fr) 36px;align-items:center;border-top:1px solid var(--line)}
+.sub{display:grid;grid-template-columns:28px 40px minmax(0,1fr) 36px;align-items:center;border-top:1px solid var(--line)}
 .sub:first-child{border-top:0}
 .subs{border:1px solid var(--line);border-radius:12px}
 .cb{width:40px;min-height:44px;display:grid;place-items:center}
@@ -181,6 +188,7 @@ textarea.pad{width:100%;min-height:65vh;border:1px solid var(--line);border-radi
 </style>
 <div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="undo">Undo</button></div>
 
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -213,6 +221,7 @@ firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.firestore();
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 let D=null,me=null,ref=null,unsub=null,ready=false,lastJson='',wt;
+const SID=uid(); /* this device/tab: its own saves are never applied back */
 function status(t,bad,tip){const s=$('sync');s.textContent=t;s.title=tip||'';s.classList.toggle('bad',!!bad)}
 const offline=()=>status('Offline',false,'Saved on this device. Will sync when you are back online.');
 function save(){
@@ -221,7 +230,7 @@ function save(){
  const j=JSON.stringify(D.classes);
  if(!ready||j===lastJson)return;lastJson=j;
  navigator.onLine?status('Saving…'):offline();
- clearTimeout(wt);wt=setTimeout(()=>{ref.set({json:lastJson,updated:firebase.firestore.FieldValue.serverTimestamp()}).then(()=>status('Synced')).catch(e=>status('Not synced',true,e.code||e.message))},500);
+ clearTimeout(wt);wt=setTimeout(()=>{ref.set({json:lastJson,by:SID,updated:firebase.firestore.FieldValue.serverTimestamp()}).then(()=>status('Synced')).catch(e=>status('Not synced',true,e.code||e.message))},500);
 }
 function keepFocus(fn){
  const a=document.activeElement;let k=null;
@@ -242,6 +251,7 @@ auth.onAuthStateChanged(u=>{
   if(!s.exists){ready=true;lastJson='';save();return}
   if(s.metadata.hasPendingWrites)return;
   ready=true;const j=s.get('json');
+  if(s.get('by')===SID){s.metadata.fromCache?offline():status('Synced');return}
   if(j&&j!==lastJson){try{const cl=JSON.parse(j);if(Array.isArray(cl)&&cl.length){lastJson=j;D.classes=cl;keepFocus(render)}}catch(e){}}
   s.metadata.fromCache?offline():status('Synced');
  },e=>status('Sync error',true,e.code));
@@ -293,18 +303,18 @@ function students(){
  const c=C();let all=0;
  c.groups.forEach(g=>{byId[g.id]=g;all+=g.students.length;g.students.forEach(s=>byId[s.id]=s)});
  return `<p class="meta">${plural(c.groups.length,'group')} · ${plural(all,'student')} · tap a group to set HW or a test</p>`+
- c.groups.map(g=>`<details class="card" data-id="${esc(g.id)}" data-gid="${esc(g.id)}" data-k="g:${esc(g.id)}"${isOpen('g:'+g.id)}>
-  <summary><span class="sname">${esc(g.name||'Untitled group')}</span><span class="chev"></span><span class="gsum">${gsum(g)}</span></summary>
+ '<div data-list="groups" data-item=".card">'+c.groups.map(g=>`<details class="card drag" data-id="${esc(g.id)}" data-gid="${esc(g.id)}" data-k="g:${esc(g.id)}"${isOpen('g:'+g.id)}>
+  <summary><span class="grip h-groups" aria-label="Drag to reorder" title="Drag to reorder">⋮⋮</span><span class="sname">${esc(g.name||'Untitled group')}</span><span class="chev"></span><span class="gsum">${gsum(g)}</span></summary>
   <div class="body">
    <label class="fld hwf"><span class="fl">Homework <em class="stamp">${esc(stamp(g.hwAt))}</em></span><textarea rows="1" data-f="hw" placeholder="e.g. Ch 2 exercise Q1–10" aria-label="Homework for ${esc(g.name)}">${esc(g.hw||'')}</textarea></label>
    <label class="fld tsf"><span class="fl">Test <em class="stamp">${esc(stamp(g.testAt))}</em></span><textarea rows="1" data-f="test" placeholder="e.g. Ch 1 short test, Monday" aria-label="Test for ${esc(g.name)}">${esc(g.test||'')}</textarea></label>
    <details class="inner" data-k="s:${esc(g.id)}"${isOpen('s:'+g.id)}><summary>Students (${g.students.length})<span class="chev"></span></summary>
-    <div class="kids">${g.students.map(s=>`<span class="kid" data-id="${esc(s.id)}"><input data-f="name" value="${esc(s.name)}" size="${Math.max(3,String(s.name).length)}" aria-label="Student name"><button data-act="delStudent" aria-label="Remove ${esc(s.name)}">×</button></span>`).join('')||'<span class="meta" style="margin:0">No students yet</span>'}</div>
+    <div class="kids" data-list="students" data-item=".kid" data-gid="${esc(g.id)}">${g.students.map(s=>`<span class="kid" data-id="${esc(s.id)}"><span class="grip h-students" aria-label="Drag to reorder" title="Drag to reorder">⋮⋮</span><input data-f="name" value="${esc(s.name)}" size="${Math.max(3,String(s.name).length)}" aria-label="Student name"><button data-act="delStudent" aria-label="Remove ${esc(s.name)}">×</button></span>`).join('')||'<span class="meta" style="margin:0">No students yet</span>'}</div>
     <div class="addrow"><input placeholder="Add student name" aria-label="Add student to ${esc(g.name)}"><button class="addbtn" data-act="addStudent">Add</button></div>
    </details>
    <div class="gfoot"><input data-f="name" value="${esc(g.name)}" aria-label="Group name" placeholder="Group name"><button class="danger" data-act="delGroup">Delete group</button></div>
   </div>
- </details>`).join('')+
+ </details>`).join('')+'</div>'+
  `<div class="addrow adder"><input placeholder="Add a group, e.g. Morning batch" aria-label="New group name"><button class="addbtn" data-act="addGroup">Add</button></div>`;
 }
 
@@ -312,14 +322,14 @@ function students(){
 function topics(){
  const c=C();const subs=c.topics.reduce((a,t)=>a+t.subs.length,0),done=c.topics.reduce((a,t)=>a+t.subs.filter(s=>s.done).length,0),pct=subs?Math.round(done/subs*100):0;
  return (c.topics.length?`<div class="overall"><b>${pct}%</b><span>of syllabus covered · ${done}/${subs} sub-topics</span><div class="prog"><i style="width:${pct}%"></i></div></div>`:`<div class="empty">No topics yet. Add a chapter below, then open it to add sub-topics.</div>`)+
- c.topics.map(t=>{byId[t.id]=t;const d=t.subs.filter(s=>s.done).length,p=t.subs.length?d/t.subs.length*100:0;return `<details class="card" data-id="${esc(t.id)}" data-gid="${esc(t.id)}" data-k="t:${esc(t.id)}"${isOpen('t:'+t.id)}>
-  <summary><span class="sname">${esc(t.name||'Untitled topic')}</span><span class="cnt">${d}/${t.subs.length} <span class="chev" style="display:inline-block;margin-left:6px"></span></span><span class="prog"><i style="width:${p}%"></i></span></summary>
+ '<div data-list="topics" data-item=".card">'+c.topics.map(t=>{byId[t.id]=t;const d=t.subs.filter(s=>s.done).length,p=t.subs.length?d/t.subs.length*100:0;return `<details class="card drag" data-id="${esc(t.id)}" data-gid="${esc(t.id)}" data-k="t:${esc(t.id)}"${isOpen('t:'+t.id)}>
+  <summary><span class="grip h-topics" aria-label="Drag to reorder" title="Drag to reorder">⋮⋮</span><span class="sname">${esc(t.name||'Untitled topic')}</span><span class="cnt">${d}/${t.subs.length} <span class="chev" style="display:inline-block;margin-left:6px"></span></span><span class="prog"><i style="width:${p}%"></i></span></summary>
   <div class="body">
-   ${t.subs.length?`<div class="subs">${t.subs.map(s=>{byId[s.id]=s;return `<div class="sub${s.done?' done':''}" data-id="${esc(s.id)}"><button class="cb${s.done?' on':''}" data-act="tick" aria-label="Mark ${s.done?'not covered':'covered'}"><span>✓</span></button><input data-f="name" value="${esc(s.name)}" aria-label="Sub-topic"><button class="x" data-act="delSub" aria-label="Delete sub-topic">×</button></div>`}).join('')}</div>`:''}
+   ${t.subs.length?`<div class="subs" data-list="subs" data-item=".sub" data-gid="${esc(t.id)}">${t.subs.map(s=>{byId[s.id]=s;return `<div class="sub${s.done?' done':''}" data-id="${esc(s.id)}"><span class="grip h-subs" aria-label="Drag to reorder" title="Drag to reorder">⋮⋮</span><button class="cb${s.done?' on':''}" data-act="tick" aria-label="Mark ${s.done?'not covered':'covered'}"><span>✓</span></button><input data-f="name" value="${esc(s.name)}" aria-label="Sub-topic"><button class="x" data-act="delSub" aria-label="Delete sub-topic">×</button></div>`}).join('')}</div>`:''}
    <div class="addrow"><input placeholder="Add sub-topic" aria-label="Add sub-topic to ${esc(t.name)}"><button class="addbtn" data-act="addSub">Add</button></div>
    <div class="gfoot"><input data-f="name" value="${esc(t.name)}" aria-label="Topic name" placeholder="Topic name"><button class="danger" data-act="delTopic">Delete topic</button></div>
   </div>
- </details>`}).join('')+
+ </details>`}).join('')+'</div>'+
  `<div class="addrow adder"><input placeholder="Add a topic, e.g. Ch 3 · Dynamics" aria-label="New topic"><button class="addbtn" data-act="addTopic">Add</button></div>`;
 }
 
@@ -349,7 +359,17 @@ function notes(){const c=C();return `<div data-id="${esc(c.id)}"><textarea class
 function render(){
  if(!D)return;byId={};const c=C();byId[c.id]=c;D.cur=c.id;renderTop();
  $('app').innerHTML=({students,topics,tests,notes}[D.tab]||students)();
+ initSort();
  save();
+}
+function listArr(el){const c=C(),k=el.dataset.list,g=byId[el.dataset.gid];return k==='groups'?c.groups:k==='topics'?c.topics:k==='subs'&&g?g.subs:k==='students'&&g?g.students:null}
+function initSort(){
+ if(!window.Sortable)return;
+ $('app').querySelectorAll('[data-list]').forEach(el=>Sortable.create(el,{
+  handle:'.h-'+el.dataset.list,draggable:el.dataset.item,animation:160,ghostClass:'sortghost',chosenClass:'sortchosen',
+  scroll:true,bubbleScroll:true,forceFallback:true,fallbackOnBody:true,
+  onEnd:e=>{const arr=listArr(el);if(!arr||e.oldDraggableIndex===e.newDraggableIndex)return;
+   const [m]=arr.splice(e.oldDraggableIndex,1);arr.splice(e.newDraggableIndex,0,m);render()}}));
 }
 
 /* ---------- events ---------- */
@@ -362,6 +382,7 @@ $('app').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest('.a
 
 const focusAdd=sel=>{const i=$('app').querySelector(sel);if(i)i.focus()};
 document.addEventListener('click',e=>{
+ if(e.target.closest('.grip')){e.preventDefault();return}
  if(!e.target.closest('#menu'))$('menu').open=false;
  const b=e.target.closest('[data-act]');if(!b||!D)return;const a=b.dataset.act,c=C();
  if(b.closest('#menu'))$('menu').open=false;

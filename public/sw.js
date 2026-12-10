@@ -1,6 +1,6 @@
 // Note Pad service worker: keeps the app shell available offline.
 // Notebook data itself is synced and cached by Firestore, not here.
-const CACHE = 'notepad-v1';
+const CACHE = 'notepad-v2';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -26,7 +26,7 @@ self.addEventListener('fetch', e => {
   }
 
   // App files, Firebase SDK and fonts: serve from cache, refresh in the background.
-  if (url.origin === location.origin || url.hostname === 'www.gstatic.com' || url.hostname === 'fonts.gstatic.com') {
+  if (url.origin === location.origin || url.hostname === 'www.gstatic.com' || url.hostname === 'cdn.jsdelivr.net' || url.hostname === 'fonts.gstatic.com') {
     e.respondWith(caches.open(CACHE).then(async c => {
       const hit = await c.match(req);
       const net = fetch(req).then(r => { if (r.ok || r.type === 'opaque') c.put(req, r.clone()); return r; }).catch(() => hit);
