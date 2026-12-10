@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Note Pad</title>
+<meta name="claude:search" content="A teacher's notebook app for keeping class records on a phone. Sign in with Google and your notebook syncs between devices. Each class has student groups, each with its assigned homework and test and its list of students, a copy-as-text button for sharing, a topics checklist with sub-topics and progress bars, a test schedule with days-left labels, and free notes. Clean white cards with a yellow accent, like a tidy class register or teacher planner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, quick, made for one thumb between classes
+   IDEA: a teacher's register book — one tab per class, ruled pages for students, syllabus and tests
+   PICTURE: the register itself: grouped student rows with big HW ticks and mark boxes
+   COLOUR and TYPE: paper white, ink, register yellow accent, green tick / red cross; Manrope throughout
+   LAYOUT: class chips, then section tabs, then one column of cards up to 760px */
+:root{color-scheme:light dark;--bg:light-dark(#f3f2ee,#131418);--card:light-dark(#fff,#1d1f25);--ink:light-dark(#15161a,#eeede8);--mute:light-dark(#686b73,#9b9ea6);--line:light-dark(#e3e1da,#2e3139);--acc:light-dark(#ffd84a,#ffd84a);--accInk:#15161a;--ok:light-dark(#18864b,#4cc985);--okBg:light-dark(#e2f5ea,#16301f);--no:light-dark(#c8382c,#ff7a6e);--noBg:light-dark(#fde6e3,#3a1c19);--soft:light-dark(#f7f6f2,#24262d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Manrope,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px;border-radius:12px;font-weight:700;font-size:15px}
+input{border:0;background:none;outline:none;font-size:16px;min-height:44px}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.wrap{max-width:760px;margin:0 auto;padding:0 14px}
+.bar{display:flex;align-items:center;gap:8px;padding-top:10px}
+.bar h1{font-size:15px;font-weight:800;margin:0;color:var(--mute);flex:none}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 4px;scrollbar-width:none;flex:1}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:0 16px;background:var(--card);border:1px solid var(--line);min-height:40px;border-radius:999px;font-size:15px}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.add{border-style:dashed;color:var(--mute)}
+.chipin{flex:none;width:120px;min-height:40px;border:1px solid var(--ink);border-radius:999px;padding:0 14px;background:var(--card)}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:8px 0 10px}
+.tab{background:none;color:var(--mute);font-size:14px;border-radius:10px;padding:0 4px}
+.tab.on{background:var(--acc);color:var(--accInk)}
+.tab small{display:block;font-size:12px;font-weight:600;opacity:.75;line-height:1}
+</style>
+<section class="gate"><div class="gcard"><div class="logo">N</div><h2>Note Pad</h2><p>Your class register: groups, homework, tests, topics and notes, synced between your phone and laptop.</p><button id="signin" class="gbtn"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Sign in with Google</button><p id="gerr" class="gerr" role="alert"></p></div></section>
+<header class="top">
+ <div class="wrap">
+  <div class="bar"><h1>Note Pad<small id="sync">Connecting…</small></h1><div class="chips" id="chips"></div><button class="ghost out" id="out">Sign out</button></div>
+  <nav class="tabs" id="tabs" aria-label="Sections"></nav>
+ </div>
+</header>
+
+<style>
+main{padding:14px 0 120px}
+body:not(.in) .top,body:not(.in) main{display:none}
+.gate{display:none;min-height:100vh;min-height:100dvh;place-items:center;padding:20px}
+body.out .gate{display:grid}
+.gcard{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:32px 26px;max-width:380px;width:100%;text-align:center;box-shadow:0 24px 50px -30px rgba(0,0,0,.4)}
+.logo{width:64px;height:64px;margin:0 auto 14px;border-radius:18px;background:var(--acc);color:var(--accInk);display:grid;place-items:center;font-size:32px;font-weight:800}
+.gcard h2{margin:0 0 6px;font-size:30px;letter-spacing:-.02em}
+.gcard p{color:var(--mute);margin:0 0 22px}
+.gbtn{display:inline-flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:50px;border:1px solid var(--line);background:var(--card);font-size:16px}
+.gbtn:hover{border-color:var(--ink)}
+.gerr{color:var(--no);font-size:14px;margin:12px 0 0!important}
+.bar h1 small{display:block;font-size:11px;font-weight:700;color:var(--ok);white-space:nowrap}
+.bar h1 small.bad{color:var(--no)}
+.out{flex:none;min-height:40px}
+.head{display:flex;align-items:center;gap:8px;margin:4px 0 12px}
+.head input.ctitle{font-size:30px;font-weight:800;letter-spacing:-.02em;flex:1;min-height:48px;padding:0}
+.ghost{color:var(--mute);font-size:14px;padding:0 12px;border:1px solid var(--line);background:var(--card)}
+.ghost:hover{color:var(--ink)}
+.sum{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;flex:1 1 120px}
+.stat b{display:block;font-size:24px;line-height:1.1}
+.stat span{font-size:13px;color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:12px;overflow:hidden}
+.ch{display:flex;align-items:center;gap:6px;padding:6px 8px 6px 14px;background:var(--soft);border-bottom:1px solid var(--line)}
+.ch input{flex:1;font-weight:800;font-size:17px}
+.ch .n{font-size:13px;color:var(--mute);white-space:nowrap}
+.x{width:40px;min-height:40px;color:var(--mute);font-size:20px;font-weight:500;flex:none}
+.x:hover{color:var(--no);background:var(--noBg)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 64px 72px 40px;gap:6px;padding:6px 8px 0 14px;font-size:12px;color:var(--mute);font-weight:700}
+.cols span:nth-child(2),.cols span:nth-child(3){text-align:center}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 64px 72px 40px;gap:6px;align-items:center;padding:2px 8px 2px 14px;border-bottom:1px solid var(--line)}
+.row:last-of-type{border-bottom:0}
+.row input.nm{font-weight:600}
+.hw{min-height:40px;border-radius:10px;font-size:18px;background:var(--soft);color:var(--mute);border:1px solid var(--line)}
+.hw.done{background:var(--okBg);color:var(--ok);border-color:transparent}
+.hw.no{background:var(--noBg);color:var(--no);border-color:transparent}
+.mk{min-height:40px;border:1px solid var(--line);border-radius:10px;text-align:center;background:var(--card);font-weight:700;width:100%}
+.addrow{display:flex;gap:6px;padding:6px 8px 8px 14px;border-top:1px dashed var(--line)}
+.addrow input{flex:1;font-size:16px}
+.addrow input::placeholder{color:var(--mute)}
+.addbtn{padding:0 14px;background:var(--ink);color:var(--bg);font-size:14px;flex:none}
+.big{display:flex;gap:8px;background:var(--card);border:1.5px dashed var(--line);border-radius:16px;padding:6px 6px 6px 14px;margin-bottom:12px}
+.big input{flex:1}
+.empty{color:var(--mute);text-align:center;padding:28px 10px;font-size:15px}
+.note{font-size:12px;color:var(--mute);margin:-4px 0 12px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.flds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px 10px 4px}
+.fld{display:block;border-radius:12px;padding:8px 12px 6px;cursor:text}
+.hwf{background:light-dark(#fff6cf,#332c10)}.tsf{background:light-dark(#e8f0ff,#18233a)}
+.fl{display:flex;justify-content:space-between;gap:6px;font-size:13px;font-weight:800}
+.hwf .fl{color:light-dark(#8a6a00,#ffd84a)}.tsf .fl{color:light-dark(#2a56c6,#8fb0ff)}
+.stamp{font-style:normal;font-weight:600;color:var(--mute)}
+.fld textarea{display:block;width:100%;border:0;background:none;outline:none;resize:none;font-size:16px;font-weight:600;line-height:1.4;padding:4px 0;min-height:34px;field-sizing:content}
+.fld textarea::placeholder{color:var(--mute);font-weight:500}
+.fld:focus-within{box-shadow:0 0 0 2px var(--ink)}
+.kids{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px}
+.kid{display:inline-flex;align-items:center;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding-left:12px}
+.kid input{min-height:36px;width:auto;font-size:15px;font-weight:600;padding:0}
+.kid button{min-height:36px;width:34px;color:var(--mute);font-size:17px;font-weight:500;border-radius:999px}
+.kid button:hover{color:var(--no)}
+@media(max-width:600px){.flds{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="wrap" id="app"></main>
+
+<style>
+.prog{height:6px;background:var(--soft);border-radius:9px;overflow:hidden;margin:0 14px 8px}
+.prog i{display:block;height:100%;background:var(--ok);border-radius:9px;transition:width .25s}
+.sub{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;align-items:center;gap:4px;padding:0 8px 0 8px;border-top:1px solid var(--line)}
+.cb{width:40px;min-height:40px;display:grid;place-items:center}
+.cb span{width:24px;height:24px;border-radius:7px;border:2px solid var(--line);display:grid;place-items:center;font-size:15px;color:transparent}
+.cb.on span{background:var(--ok);border-color:var(--ok);color:#fff}
+.sub.done input{text-decoration:line-through;color:var(--mute)}
+.fold{width:40px;min-height:40px;color:var(--mute);font-size:14px;flex:none}
+.test{display:grid;grid-template-columns:64px minmax(0,1fr) 40px;gap:10px;align-items:center;padding:10px 8px 10px 10px;border-bottom:1px solid var(--line)}
+.test:last-child{border-bottom:0}
+.dt{background:var(--soft);border-radius:12px;text-align:center;padding:6px 0;line-height:1.05}
+.dt b{display:block;font-size:24px}.dt span{font-size:12px;color:var(--mute);font-weight:700}
+.test.soon .dt{background:var(--acc);color:var(--accInk)}.test.soon .dt span{color:var(--accInk)}
+.tinfo input{display:block;width:100%;min-height:34px}
+.tinfo .tt{font-weight:800;font-size:17px}
+.tinfo .tw{font-size:14px;color:var(--mute)}
+.when{font-size:12px;font-weight:800;color:var(--mute)}
+.test.soon .when{color:var(--no)}
+.form{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px;padding:12px}
+.form input{border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card)}
+.form .full{grid-column:1/-1}
+.form button{grid-column:1/-1;background:var(--ink);color:var(--bg)}
+.lbl{font-size:13px;font-weight:800;color:var(--mute);margin:18px 2px 8px}
+textarea.pad{width:100%;min-height:62vh;border:1px solid var(--line);border-radius:16px;padding:14px 16px;background:var(--card) repeating-linear-gradient(transparent 0 31px,var(--line) 31px 32px);background-attachment:local;background-position:0 13px;line-height:32px;font-size:17px;resize:vertical;outline:none}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,24px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;transition:.2s;max-width:92vw}
+.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{background:var(--acc);color:var(--accInk);padding:0 14px;min-height:38px;font-size:14px}
+.toast button.hide{display:none}
+@media(max-width:600px){
+ .head input.ctitle{font-size:26px}
+ .cols,.row{grid-template-columns:minmax(0,1fr) 52px 58px 36px;padding-left:12px}
+ .x{width:36px}
+ .form{grid-template-columns:minmax(0,1fr)}
+ .tabs .tab{font-size:13px}
+}
+</style>
+<div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="undo">Undo</button></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='notepad.teacher.v1';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const parse=s=>{const [y,m,d]=String(s).split('-').map(Number);return y?new Date(y,m-1,d):null};
+const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
+const st=n=>({id:uid(),name:n,hw:'',test:''});
+const grp=(n,list)=>({id:uid(),name:n,students:list.map(st)});
+const tp=(n,subs,done=0)=>({id:uid(),name:n,open:true,subs:subs.map((s,i)=>({id:uid(),name:s,done:i<done}))});
+
+function seed(){
+  const c9={id:uid(),name:'9th',groups:[
+  grp('Regular',['Abdullah','Moheeb','Ali','Hanzala','Sami','Dayan']),
+  grp('1st Time',['A Rehman','Hafiz','Hafiz','Adil']),
+  grp('Pre - Gift',['Danish','Muhammad']),
+  grp('Pre - Unique',['Ali Ahmad','Ayan','No name']),
+  grp('Pre - Hussain',['No name'])],
+  topics:[],tests:[],notes:''};
+ return {classes:[c9,{id:uid(),name:'10th',groups:[grp('Regular',[])],topics:[],tests:[],notes:''}],cur:c9.id,tab:'students'};
+}
+/* ---------- Firebase sync ---------- */
+const firebaseConfig={apiKey:"AIzaSyDkLNf7R1iUJCYJYAJ4Z41Y_B5CQATQbkI",authDomain:"notepad2145.firebaseapp.com",projectId:"notepad2145",storageBucket:"notepad2145.firebasestorage.app",messagingSenderId:"790598529514",appId:"1:790598529514:web:e4bbf48143513c49984293"};
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(),db=firebase.firestore();
+db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+let D=null,me=null,ref=null,unsub=null,ready=false,lastJson='',wt;
+function status(t,bad){const s=$('sync');s.textContent=t;s.classList.toggle('bad',!!bad)}
+function save(){
+ if(!D||!me)return;
+ try{localStorage.setItem(KEY+'.'+me,JSON.stringify(D))}catch(e){}
+ const j=JSON.stringify(D.classes);
+ if(!ready||j===lastJson)return;lastJson=j;
+ status(navigator.onLine?'Saving…':'Offline · saved on this device');
+ clearTimeout(wt);wt=setTimeout(()=>{ref.set({json:lastJson,updated:firebase.firestore.FieldValue.serverTimestamp()}).then(()=>status('Synced')).catch(e=>status('Not synced: '+(e.code||e.message),true))},500);
+}
+function keepFocus(fn){
+ const a=document.activeElement;let k=null;
+ if(a&&$('app').contains(a)&&a.dataset.f){const h=a.closest('[data-id]');if(h)k=[h.dataset.id,a.dataset.f,a.selectionStart,a.selectionEnd]}
+ fn();
+ if(k){const h=$('app').querySelector(`[data-id="${k[0]}"]`),el=h&&h.querySelector(`[data-f="${k[1]}"]`);if(el){el.focus();try{el.setSelectionRange(k[2],k[3])}catch(e){}}}
+}
+auth.onAuthStateChanged(u=>{
+ if(unsub){unsub();unsub=null}
+ ready=false;lastJson='';
+ if(!u){me=null;D=null;document.body.classList.remove('in');document.body.classList.add('out');return}
+ me=u.uid;ref=db.collection('users').doc(me).collection('data').doc('notebook');
+ try{D=JSON.parse(localStorage.getItem(KEY+'.'+me))}catch(e){D=null}
+ if(!D||!Array.isArray(D.classes)||!D.classes.length)D=seed();
+ $('out').title='Signed in as '+(u.email||u.displayName||'');
+ document.body.classList.remove('out');document.body.classList.add('in');render();status('Connecting…');
+ unsub=ref.onSnapshot(s=>{
+  if(!s.exists){ready=true;lastJson='';save();return}
+  if(s.metadata.hasPendingWrites)return;
+  ready=true;const j=s.get('json');
+  if(j&&j!==lastJson){try{const cl=JSON.parse(j);if(Array.isArray(cl)&&cl.length){lastJson=j;D.classes=cl;keepFocus(render)}}catch(e){}}
+  status(s.metadata.fromCache?'Offline · saved on this device':'Synced');
+ },e=>status('Sync error: '+e.code,true));
+});
+addEventListener('online',()=>status('Synced'));
+addEventListener('offline',()=>status('Offline · saved on this device'));
+$('signin').onclick=()=>{const p=new firebase.auth.GoogleAuthProvider();$('gerr').textContent='';
+ auth.signInWithPopup(p).catch(e=>{if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment','auth/cancelled-popup-request'].includes(e.code))auth.signInWithRedirect(p);else if(e.code!=='auth/popup-closed-by-user')$('gerr').textContent='Sign-in failed: '+e.code})};
+$('out').onclick=()=>auth.signOut();
+let snap=null;
+function remember(){snap=JSON.stringify(D)}
+const C=()=>D.classes.find(c=>c.id===D.cur)||D.classes[0];
+let byId={};
+
+let tt;function toast(m,undo){$('tmsg').textContent=m;$('undo').classList.toggle('hide',!undo);const t=$('toast');t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),undo?5000:1800)}
+$('undo').onclick=()=>{if(!snap)return;D=JSON.parse(snap);snap=null;save();render();$('toast').classList.remove('show')};
+
+let addingClass=false;
+function renderTop(){
+ const c=C();
+ $('chips').innerHTML=D.classes.map(k=>`<button class="chip${k.id===c.id?' on':''}" data-act="cls" data-id="${esc(k.id)}">${esc(k.name||'Untitled')}</button>`).join('')+(addingClass?`<input class="chipin" id="newcls" placeholder="Class name" aria-label="New class name">`:`<button class="chip add" data-act="addClass">+ Class</button>`);
+ const all=c.groups.reduce((a,g)=>a+g.students.length,0);
+ const subs=c.topics.reduce((a,t)=>a+t.subs.length,0),done=c.topics.reduce((a,t)=>a+t.subs.filter(s=>s.done).length,0);
+ const up=c.tests.filter(t=>parse(t.date)>=parse(ymd(new Date()))).length;
+ const T=[['students','Students',all],['topics','Topics',subs?Math.round(done/subs*100)+'%':'0'],['tests','Tests',up+' upcoming'],['notes','Notes','']];
+ $('tabs').innerHTML=T.map(([k,l,s])=>`<button class="tab${D.tab===k?' on':''}" data-act="tab" data-k="${k}">${l}<small>${esc(s)}</small></button>`).join('');
+ if(addingClass){const i=$('newcls');i.focus();i.onkeydown=e=>{if(e.key==='Enter')finishClass(i.value);if(e.key==='Escape'){addingClass=false;renderTop()}};i.onblur=()=>finishClass(i.value)}
+}
+function finishClass(v){if(!addingClass)return;addingClass=false;v=v.trim();if(v){const c={id:uid(),name:v,groups:[grp('Regular',[])],topics:[],tests:[],notes:''};D.classes.push(c);D.cur=c.id;save()}render()}
+
+function head(){const c=C();return `<div class="head" data-id="${esc(c.id)}"><input class="ctitle" data-f="name" value="${esc(c.name)}" aria-label="Class name"><button class="ghost" data-act="delClass">Delete class</button></div>`}
+
+function stamp(d){if(!d)return '';const w=when(d);return 'Set '+(w==='Today'||w==='Yesterday'?w.toLowerCase():parse(d).toLocaleDateString([],{day:'numeric',month:'short'}))}
+function students(){
+ const c=C();let all=0,hw=0,ts=0;
+ c.groups.forEach(g=>{byId[g.id]=g;all+=g.students.length;if(String(g.hw||'').trim())hw++;if(String(g.test||'').trim())ts++;g.students.forEach(s=>byId[s.id]=s)});
+ return head()+`<div class="sum"><div class="stat"><b>${c.groups.length}</b><span>groups</span></div><div class="stat"><b>${all}</b><span>students</span></div><div class="stat"><b>${hw}/${c.groups.length}</b><span>groups with HW</span></div><div class="stat"><b>${ts}/${c.groups.length}</b><span>groups with a test</span></div></div>
+ <div class="acts"><button class="ghost" data-act="copyWork">Copy HW &amp; tests as text</button><button class="ghost" data-act="clearMarks">New day: clear all HW &amp; tests</button></div>`+
+ c.groups.map(g=>`<section class="card" data-id="${esc(g.id)}" data-gid="${esc(g.id)}">
+  <div class="ch"><input data-f="name" value="${esc(g.name)}" aria-label="Group name"><span class="n">${g.students.length} ${g.students.length===1?'student':'students'}</span><button class="x" data-act="delGroup" aria-label="Delete group">×</button></div>
+  <div class="flds">
+   <label class="fld hwf"><span class="fl">Homework <em class="stamp">${esc(stamp(g.hwAt))}</em></span><textarea rows="1" data-f="hw" placeholder="e.g. Ch 2 exercise Q1–10" aria-label="Homework for ${esc(g.name)}">${esc(g.hw||'')}</textarea></label>
+   <label class="fld tsf"><span class="fl">Test <em class="stamp">${esc(stamp(g.testAt))}</em></span><textarea rows="1" data-f="test" placeholder="e.g. Ch 1 short test, Monday" aria-label="Test for ${esc(g.name)}">${esc(g.test||'')}</textarea></label>
+  </div>
+  <div class="kids">${g.students.map(s=>`<span class="kid" data-id="${esc(s.id)}"><input data-f="name" value="${esc(s.name)}" size="${Math.max(3,String(s.name).length)}" aria-label="Student name"><button data-act="delStudent" aria-label="Remove ${esc(s.name)}">×</button></span>`).join('')||'<span class="note" style="margin:0">No students yet</span>'}</div>
+  <div class="addrow"><input placeholder="Add student name" aria-label="Add student to ${esc(g.name)}"><button class="addbtn" data-act="addStudent">Add</button></div>
+ </section>`).join('')+
+ `<div class="big addrow" style="border-top:1.5px dashed var(--line)"><input placeholder="New group, e.g. Morning batch" aria-label="New group name"><button class="addbtn" data-act="addGroup">Add group</button></div>`;
+}
+
+function topics(){
+ const c=C();const subs=c.topics.reduce((a,t)=>a+t.subs.length,0),done=c.topics.reduce((a,t)=>a+t.subs.filter(s=>s.done).length,0);
+ return head()+`<div class="sum"><div class="stat"><b>${c.topics.length}</b><span>topics</span></div><div class="stat"><b>${done}/${subs}</b><span>sub-topics covered</span></div><div class="stat"><b>${subs?Math.round(done/subs*100):0}%</b><span>syllabus done</span></div></div>
+ <div class="big addrow"><input placeholder="New topic, e.g. Ch 3 · Dynamics" aria-label="New topic"><button class="addbtn" data-act="addTopic">Add topic</button></div>`+
+ (c.topics.length?'':`<div class="empty">No topics yet. Add a chapter above, then its sub-topics.</div>`)+
+ c.topics.map(t=>{byId[t.id]=t;const d=t.subs.filter(s=>s.done).length,p=t.subs.length?d/t.subs.length*100:0;return `<section class="card" data-id="${esc(t.id)}" data-gid="${esc(t.id)}">
+  <div class="ch" style="background:none;border:0"><button class="fold" data-act="fold" aria-label="${t.open?'Collapse':'Expand'}">${t.open?'▾':'▸'}</button><input data-f="name" value="${esc(t.name)}" aria-label="Topic name"><span class="n">${d}/${t.subs.length}</span><button class="x" data-act="delTopic" aria-label="Delete topic">×</button></div>
+  <div class="prog"><i style="width:${p}%"></i></div>
+  ${t.open?t.subs.map(s=>{byId[s.id]=s;return `<div class="sub${s.done?' done':''}" data-id="${esc(s.id)}"><button class="cb${s.done?' on':''}" data-act="tick" aria-label="Mark ${s.done?'not covered':'covered'}"><span>✓</span></button><input data-f="name" value="${esc(s.name)}" aria-label="Sub-topic"><button class="x" data-act="delSub" aria-label="Delete sub-topic">×</button></div>`}).join('')+
+  `<div class="addrow"><input placeholder="Add sub-topic" aria-label="Add sub-topic to ${esc(t.name)}"><button class="addbtn" data-act="addSub">Add</button></div>`:''}
+ </section>`}).join('');
+}
+
+function when(s){const d=parse(s);if(!d)return '';const n=Math.round((d-parse(ymd(new Date())))/864e5);return n===0?'Today':n===1?'Tomorrow':n===-1?'Yesterday':n>0?`In ${n} days`:`${-n} days ago`}
+function tests(){
+ const c=C();const today=parse(ymd(new Date()));c.tests.forEach(t=>byId[t.id]=t);
+ const s=[...c.tests].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+ const up=s.filter(t=>parse(t.date)>=today),past=s.filter(t=>!(parse(t.date)>=today)).reverse();
+ const names=['All students',...c.groups.map(g=>g.name)];
+ const card=t=>{const d=parse(t.date),n=d?Math.round((d-today)/864e5):99;return `<div class="test${n>=0&&n<=3?' soon':''}" data-id="${esc(t.id)}"><div class="dt"><b>${d?d.getDate():'?'}</b><span>${d?d.toLocaleDateString([],{month:'short'})+' · '+d.toLocaleDateString([],{weekday:'short'}):''}</span></div><div class="tinfo"><span class="when">${esc(when(t.date))}</span><input class="tt" data-f="title" value="${esc(t.title)}" aria-label="Test title"><input class="tw" data-f="who" value="${esc(t.who)}" list="whos" aria-label="Which students"></div><button class="x" data-act="delTest" aria-label="Delete test">×</button></div>`};
+ return head()+`<datalist id="whos">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+ <section class="card"><div class="ch"><input value="Schedule a test" readonly tabindex="-1" aria-hidden="true"></div><div class="form" id="tform">
+  <input type="date" id="tdate" value="${addDays(1)}" aria-label="Test date">
+  <input id="ttitle" placeholder="Test title or chapter" aria-label="Test title">
+  <input id="twho" class="full" list="whos" placeholder="Which students (All students, Regular…)" aria-label="Which students">
+  <button data-act="addTest">Add to schedule</button></div></section>
+ <div class="lbl">Upcoming</div>${up.length?`<section class="card">${up.map(card).join('')}</section>`:'<div class="empty">No upcoming tests.</div>'}
+ ${past.length?`<div class="lbl">Done</div><section class="card">${past.map(card).join('')}</section>`:''}`;
+}
+
+function notes(){const c=C();return head()+`<div data-id="${esc(c.id)}"><textarea class="pad" data-f="notes" placeholder="Free notes for this class…" aria-label="Class notes">${esc(c.notes)}</textarea></div>`}
+
+function render(){
+ if(!D)return;byId={};const c=C();byId[c.id]=c;D.cur=c.id;renderTop();
+ const v={students,topics,tests,notes}[D.tab]||students;$('app').innerHTML=v();
+ save();
+}
+
+$('app').addEventListener('input',e=>{const t=e.target,f=t.dataset.f;if(!f)return;const h=t.closest('[data-id]');const o=h&&byId[h.dataset.id];if(!o)return;o[f]=t.value;
+ if(f==='hw'||f==='test'){o[f+'At']=t.value.trim()?ymd(new Date()):'';const s=t.closest('.fld').querySelector('.stamp');if(s)s.textContent=stamp(o[f+'At'])}
+ if(f==='name'&&t.size)t.size=Math.max(3,t.value.length);
+ save();if(f==='name'&&o===C())renderTop()});
+$('app').addEventListener('change',e=>{if(e.target.dataset.f==='name'||e.target.dataset.f==='who')renderTop()});
+$('app').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest('.addrow')){e.preventDefault();e.target.closest('.addrow').querySelector('[data-act]').click()}else if(e.key==='Enter'&&e.target.closest('#tform')){e.preventDefault();$('tform').querySelector('[data-act]').click()}});
+
+const focusAdd=sel=>{const i=$('app').querySelector(sel);if(i)i.focus()};
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,c=C();
+ const own=b.closest('[data-id]'),o=own&&byId[own.dataset.id],g=b.closest('[data-gid]')&&byId[b.closest('[data-gid]').dataset.gid];
+ const val=()=>{const i=b.closest('.addrow').querySelector('input');const v=i.value.trim();i.value='';return v};
+ if(a==='tab'){D.tab=b.dataset.k;render();scrollTo(0,0)}
+ else if(a==='cls'){D.cur=b.dataset.id;render()}
+ else if(a==='addClass'){addingClass=true;renderTop()}
+ else if(a==='delClass'){remember();D.classes=D.classes.filter(k=>k!==c);if(!D.classes.length)D.classes.push({id:uid(),name:'New class',groups:[grp('Regular',[])],topics:[],tests:[],notes:''});D.cur=D.classes[0].id;render();toast(`Deleted class “${c.name}”`,true)}
+ else if(a==='hw'&&o){o.hw=o.hw===''?'done':o.hw==='done'?'no':'';render()}
+ else if(a==='delStudent'&&o&&g){remember();g.students=g.students.filter(s=>s!==o);render();toast(`Removed ${o.name||'student'}`,true)}
+ else if(a==='addStudent'&&g){const v=val();if(v){g.students.push(st(v));render();focusAdd(`[data-gid="${g.id}"] .addrow input`)}}
+ else if(a==='delGroup'&&g){remember();c.groups=c.groups.filter(x=>x!==g);render();toast(`Deleted group “${g.name}”`,true)}
+ else if(a==='addGroup'){const v=val();if(v){c.groups.push(grp(v,[]));render();focusAdd('.card:last-of-type .addrow input')}}
+ else if(a==='clearMarks'){remember();c.groups.forEach(x=>{x.hw='';x.test='';x.hwAt='';x.testAt=''});render();toast('All HW and tests cleared',true)}
+ else if(a==='copyWork'){const txt=`*${c.name}* — ${new Date().toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'})}\n\n`+c.groups.filter(x=>String(x.hw||'').trim()||String(x.test||'').trim()).map(x=>`*${x.name}*`+(String(x.hw||'').trim()?`\nHW: ${x.hw.trim()}`:'')+(String(x.test||'').trim()?`\nTest: ${x.test.trim()}`:'')).join('\n\n');
+  navigator.clipboard.writeText(txt).then(()=>toast('Copied, ready to paste in WhatsApp'),()=>toast('Copy was blocked by this browser'))}
+ else if(a==='addTopic'){const v=val();if(v){c.topics.push({id:uid(),name:v,open:true,subs:[]});render();focusAdd('.card:last-of-type .addrow input')}}
+ else if(a==='fold'&&g){g.open=!g.open;render()}
+ else if(a==='delTopic'&&g){remember();c.topics=c.topics.filter(x=>x!==g);render();toast(`Deleted topic “${g.name}”`,true)}
+ else if(a==='tick'&&o){o.done=!o.done;render()}
+ else if(a==='delSub'&&o&&g){remember();g.subs=g.subs.filter(x=>x!==o);render();toast('Sub-topic removed',true)}
+ else if(a==='addSub'&&g){const v=val();if(v){g.subs.push({id:uid(),name:v,done:false});render();focusAdd(`[data-gid="${g.id}"] .addrow input`)}}
+ else if(a==='addTest'){const d=$('tdate').value,t=$('ttitle').value.trim();if(!d||!t){toast('Add a date and a title');(t?$('tdate'):$('ttitle')).focus();return}c.tests.push({id:uid(),date:d,title:t,who:$('twho').value.trim()||'All students'});render();toast('Test scheduled')}
+ else if(a==='delTest'&&o){remember();c.tests=c.tests.filter(x=>x!==o);render();toast(`Deleted “${o.title}”`,true)}
+});
+
+}
+</script>
+</body>
+</html>
