@@ -71,7 +71,7 @@ body:not(.in) .top,body:not(.in) main{display:none}
 .mpanel hr{border:0;border-top:1px solid var(--line);margin:6px 0}
 .danger{color:var(--no)}
 .who{font-size:12px;color:var(--mute);padding:2px 12px 6px;overflow-wrap:anywhere}
-.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:10px}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:6px}
 .tab{min-height:40px;font-size:14px;color:var(--mute);border-radius:10px;padding:0 4px;position:relative}
 .tab.on{background:var(--acc);color:var(--accInk)}
 .badge{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:9px;background:var(--no);color:#fff;font-size:11px;margin-left:4px;padding:0 5px;vertical-align:1px}
@@ -85,8 +85,8 @@ body:not(.in) .top,body:not(.in) main{display:none}
     <div class="mpanel">
      <div class="mlabel">This class</div>
      <input id="mname" placeholder="Class name" aria-label="Rename class">
-     <button data-act="copyWork">Copy HW &amp; tests as text</button>
-     <button data-act="clearMarks">Clear all homework</button>
+     <button data-act="copyWork">Copy HW &amp; tests (this side)</button>
+     <button data-act="clearMarks">Clear homework (this side)</button>
      <button data-act="delClass" class="danger">Delete this class</button>
      <div class="mlabel">Add a class</div>
      <div class="mrow"><input id="mnew" placeholder="Class name" aria-label="New class name"><button class="addbtn" data-act="addClass">Add</button></div>
@@ -98,6 +98,7 @@ body:not(.in) .top,body:not(.in) main{display:none}
    </details>
   </div>
   <nav class="tabs" id="tabs" aria-label="Sections"></nav>
+  <div class="seg" id="seg" role="tablist" aria-label="Boys or girls"></div>
  </div>
 </header>
 
@@ -147,6 +148,8 @@ details[open]>summary .chev{transform:rotate(45deg)}
 .gfoot button{padding:0 10px;font-size:14px;flex:none}
 .adder{margin:4px 0 10px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:3px;margin-bottom:10px}
+.seg button.on.g{background:light-dark(#fde7f1,#3a1d2b);color:light-dark(#a3245e,#ff9cc6)}
+.seg button.on.b{background:light-dark(#e6effd,#18233a);color:light-dark(#2a56c6,#8fb0ff)}
 .seg button{min-height:40px;border-radius:9px;color:var(--mute)}
 .seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .seg span{font-size:12px;color:var(--mute);font-weight:700}
@@ -300,7 +303,9 @@ function renderTop(){
  $('cls').innerHTML=D.classes.map(k=>`<option value="${esc(k.id)}"${k.id===c.id?' selected':''}>${esc(k.name||'Untitled')}</option>`).join('');
  if(document.activeElement!==$('mname'))$('mname').value=c.name;
  const today=parse(ymd(new Date()));
- const soon=c.tests.filter(t=>{const d=parse(t.date);return d&&d>=today&&(d-today)/864e5<=3}).length;
+ const sb=new Set(sideBooks(c).map(b=>b.id));
+ const soon=c.tests.filter(t=>{if(!sb.has(t.bookId))return false;const d=parse(t.date);return d&&d>=today&&(d-today)/864e5<=3}).length;
+ $('seg').innerHTML=SIDES.map(([k,l])=>`<button role="tab" aria-selected="${SIDE()===k}" class="${SIDE()===k?'on '+k[0]:''}" data-act="side" data-k="${k}">${l}</button>`).join('');
  const T=[['students','Groups'],['topics','Topics'],['tests','Tests'],['notes','Notes']];
  $('tabs').innerHTML=T.map(([k,l])=>`<button class="tab${D.tab===k?' on':''}" data-act="tab" data-k="${k}">${l}${k==='tests'&&soon?`<span class="badge" aria-label="${soon} soon">${soon}</span>`:''}</button>`).join('');
 }
@@ -314,13 +319,14 @@ function stamp(d){if(!d)return '';const w=when(d);return 'Set '+(w==='Today'||w=
 function gsum(g){const h=String(g.hw||'').trim();return h?`<span class="h"><b>HW</b>${esc(h)}</span>`:''}
 const GRIP=k=>`<span class="grip h-${k}" aria-label="Drag to reorder" title="Drag to reorder">⋮⋮</span>`;
 const SIDES=[['boys','Boys'],['girls','Girls']];
+const SIDE=()=>D.side==='girls'?'girls':'boys';
+const sideBooks=c=>c.books.filter(b=>b.side===SIDE());
 function students(){
  const c=C(),side=D.side==='girls'?'girls':'boys';
  const list=c.groups.filter(g=>g.side===side);let all=0;
  c.groups.forEach(g=>{byId[g.id]=g;g.students.forEach(s=>byId[s.id]=s)});
  list.forEach(g=>all+=g.students.length);
- return `<div class="seg" role="tablist">${SIDES.map(([k,l])=>{const n=c.groups.filter(g=>g.side===k).length;return `<button role="tab" aria-selected="${side===k}" class="${side===k?'on':''}" data-act="side" data-k="${k}">${l}${n?` <span>${n}</span>`:''}</button>`}).join('')}</div>`+
- (list.length?`<p class="meta">${plural(list.length,'group')} · ${plural(all,'student')}</p>`:'')+
+ return (list.length?`<p class="meta">${plural(list.length,'group')} · ${plural(all,'student')}</p>`:'')+
  '<div data-list="groups" data-item=".card">'+list.map(g=>`<details class="card drag" data-id="${esc(g.id)}" data-gid="${esc(g.id)}" data-k="g:${esc(g.id)}"${isOpen('g:'+g.id)}>
   <summary>${GRIP('groups')}<span class="sname">${esc(g.name||'Untitled group')}</span><span class="chev"></span><span class="gsum">${gsum(g)}</span></summary>
   <div class="body">
@@ -343,7 +349,7 @@ const addBookRow=`<div class="addrow adder"><input placeholder="Add book" aria-l
 /* ---------- topics ---------- */
 function topics(){
  const c=C();
- return '<div data-list="books" data-item=".card">'+c.books.map(b=>{byId[b.id]=b;
+ return '<div data-list="books" data-item=".card">'+sideBooks(c).map(b=>{byId[b.id]=b;
   const ts=c.topics.filter(t=>t.bookId===b.id);
   const subs=ts.reduce((a,t)=>a+t.subs.length,0),done=ts.reduce((a,t)=>a+t.subs.filter(s=>s.done).length,0),pct=subs?Math.round(done/subs*100):0;
   return `<details class="card drag book" data-id="${esc(b.id)}" data-gid="${esc(b.id)}" data-k="b:${esc(b.id)}"${bookOpen('b:'+b.id)}>
@@ -366,10 +372,10 @@ function topics(){
 /* ---------- tests ---------- */
 function tests(){
  const c=C();const today=parse(ymd(new Date()));c.tests.forEach(t=>byId[t.id]=t);
- const names=['All students','All boys','All girls',...c.groups.map(g=>g.name)];
+ const names=['All '+SIDE(),...c.groups.filter(g=>g.side===SIDE()).map(g=>g.name)];
  const row=t=>{const d=parse(t.date),n=d?Math.round((d-today)/864e5):99;return `<div class="test${n>=0&&n<=3?' soon':''}" data-id="${esc(t.id)}"><div class="dt"><b>${d?d.getDate():'?'}</b><span>${d?d.toLocaleDateString([],{month:'short'})+' '+d.toLocaleDateString([],{weekday:'short'}):''}</span></div><div class="tinfo"><span class="when">${esc(when(t.date))}</span><input class="tt" data-f="title" value="${esc(t.title)}" aria-label="Test title"><input class="tw" data-f="who" value="${esc(t.who)}" list="whos" aria-label="Which students"></div><button class="x" data-act="delTest" aria-label="Delete test">×</button></div>`};
  return `<datalist id="whos">${[...new Set(names)].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`+
- '<div data-list="books" data-item=".card">'+c.books.map(b=>{byId[b.id]=b;
+ '<div data-list="books" data-item=".card">'+sideBooks(c).map(b=>{byId[b.id]=b;
   const s=c.tests.filter(t=>t.bookId===b.id).sort((x,y)=>String(x.date).localeCompare(String(y.date)));
   const up=s.filter(t=>parse(t.date)>=today),past=s.filter(t=>!(parse(t.date)>=today)).reverse();
   const nx=up[0]&&parse(up[0].date);
@@ -392,7 +398,7 @@ function tests(){
 }
 
 /* ---------- notes ---------- */
-function notes(){const c=C();return `<div data-id="${esc(c.id)}"><textarea class="pad" data-f="notes" aria-label="Class notes">${esc(c.notes)}</textarea></div>`}
+function notes(){const c=C(),f=SIDE()==='girls'?'notesGirls':'notes';return `<div data-id="${esc(c.id)}"><textarea class="pad" data-f="${f}" aria-label="${SIDE()==='girls'?'Girls':'Boys'} notes">${esc(c[f]||'')}</textarea></div>`}
 
 function render(){
  if(!D)return;normalize();byId={};const c=C();byId[c.id]=c;D.cur=c.id;renderTop();
@@ -404,8 +410,9 @@ function normalize(){
  D.classes.forEach(c=>{
   c.groups=c.groups||[];c.topics=c.topics||[];c.tests=c.tests||[];c.books=Array.isArray(c.books)?c.books:[];
   c.groups.forEach(g=>{if(g.side!=='girls')g.side='boys'});
+  c.books.forEach(b=>{if(b.side!=='girls')b.side='boys'});
   const ids=new Set(c.books.map(b=>b.id));
-  if(c.topics.some(t=>!ids.has(t.bookId))||c.tests.some(t=>!ids.has(t.bookId))){let b=c.books.find(x=>x.name==='Untitled book');if(!b){b={id:uid(),name:'Untitled book'};c.books.push(b)}c.topics.concat(c.tests).forEach(t=>{if(!ids.has(t.bookId))t.bookId=b.id})}
+  if(c.topics.some(t=>!ids.has(t.bookId))||c.tests.some(t=>!ids.has(t.bookId))){let b=c.books.find(x=>x.name==='Untitled book');if(!b){b={id:uid(),name:'Untitled book',side:'boys'};c.books.push(b)}c.topics.concat(c.tests).forEach(t=>{if(!ids.has(t.bookId))t.bookId=b.id})}
  });
 }
 function moveIn(arr,pred,from,to){const sub=arr.filter(pred),rest=arr.filter(x=>!pred(x));const [m]=sub.splice(from,1);sub.splice(to,0,m);return rest.concat(sub)}
@@ -418,7 +425,7 @@ function initSort(){
   onEnd:e=>{const f=e.oldDraggableIndex,t=e.newDraggableIndex,c=C(),k=el.dataset.list;if(f===t)return;
    if(k==='groups'){const sd=D.side==='girls'?'girls':'boys';c.groups=moveIn(c.groups,g=>g.side===sd,f,t);render();return}
    if(k==='topics'){const bid=el.dataset.gid;c.topics=moveIn(c.topics,x=>x.bookId===bid,f,t);render();return}
-   if(k==='books'){const [m]=c.books.splice(f,1);c.books.splice(t,0,m);render();return}
+   if(k==='books'){const sd=SIDE();c.books=moveIn(c.books,b=>b.side===sd,f,t);render();return}
    const arr=listArr(el);if(!arr)return;
    const [m]=arr.splice(e.oldDraggableIndex,1);arr.splice(e.newDraggableIndex,0,m);render()}}));
 }
@@ -442,20 +449,21 @@ document.addEventListener('click',e=>{
  if(a==='tab'){D.tab=b.dataset.k;render();scrollTo(0,0)}
  else if(a==='addClass'){const v=$('mnew').value.trim();$('mnew').value='';if(!v){toast('Type a class name first');return}const k={id:uid(),name:v,groups:[grp('Regular',[])],topics:[],tests:[],books:[],notes:''};D.classes.push(k);D.cur=k.id;D.tab='students';render();toast(`Added class “${v}”`)}
  else if(a==='delClass'){remember();D.classes=D.classes.filter(k=>k!==c);if(!D.classes.length)D.classes.push({id:uid(),name:'New class',groups:[grp('Regular',[])],topics:[],tests:[],books:[],notes:''});D.cur=D.classes[0].id;render();toast(`Deleted class “${c.name}”`,true)}
- else if(a==='clearMarks'){remember();c.groups.forEach(x=>{x.hw='';x.hwAt=''});render();toast('All homework cleared',true)}
+ else if(a==='clearMarks'){remember();c.groups.filter(x=>x.side===SIDE()).forEach(x=>{x.hw='';x.hwAt=''});render();toast((SIDE()==='girls'?'Girls':'Boys')+' homework cleared',true)}
  else if(a==='copyWork'){const today=parse(ymd(new Date()));
-  const hw=c.groups.filter(x=>String(x.hw||'').trim()).map(x=>`*${x.name}* (${x.side==='girls'?'Girls':'Boys'})\nHW: ${x.hw.trim()}`);
+  const hw=c.groups.filter(x=>x.side===SIDE()&&String(x.hw||'').trim()).map(x=>`*${x.name}*\nHW: ${x.hw.trim()}`);
+  const sb=new Set(sideBooks(c).map(x=>x.id));
   const bk=id=>(c.books.find(x=>x.id===id)||{}).name||'';
-  const ts=[...c.tests].filter(t=>parse(t.date)>=today).sort((p,q)=>String(p.date).localeCompare(String(q.date))).map(t=>`• ${parse(t.date).toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'})}: ${bk(t.bookId)?bk(t.bookId)+' — ':''}${t.title}${String(t.who||'').trim()?' ('+t.who.trim()+')':''}`);
+  const ts=[...c.tests].filter(t=>sb.has(t.bookId)&&parse(t.date)>=today).sort((p,q)=>String(p.date).localeCompare(String(q.date))).map(t=>`• ${parse(t.date).toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'})}: ${bk(t.bookId)?bk(t.bookId)+' — ':''}${t.title}${String(t.who||'').trim()?' ('+t.who.trim()+')':''}`);
   if(!hw.length&&!ts.length){toast('Nothing to copy yet');return}
-  const txt=`*${c.name}* — ${new Date().toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'})}`+(hw.length?'\n\n'+hw.join('\n\n'):'')+(ts.length?'\n\n*Upcoming tests*\n'+ts.join('\n'):'');
+  const txt=`*${c.name} · ${SIDE()==='girls'?'Girls':'Boys'}* — ${new Date().toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'})}`+(hw.length?'\n\n'+hw.join('\n\n'):'')+(ts.length?'\n\n*Upcoming tests*\n'+ts.join('\n'):'');
   navigator.clipboard.writeText(txt).then(()=>toast('Copied, ready to paste in WhatsApp'),()=>toast('Copy was blocked by this browser'))}
  else if(a==='delStudent'&&o&&g){remember();g.students=g.students.filter(s=>s!==o);render();toast(`Removed ${o.name||'student'}`,true)}
  else if(a==='addStudent'&&g){const v=val();if(v){g.students.push(st(v));opened.add('s:'+g.id);render();focusAdd(`[data-gid="${g.id}"] .inner .addrow input`)}}
  else if(a==='delGroup'&&g){remember();c.groups=c.groups.filter(x=>x!==g);render();toast(`Deleted group “${g.name}”`,true)}
- else if(a==='side'){D.side=b.dataset.k;render()}
+ else if(a==='side'){D.side=b.dataset.k;render();scrollTo(0,0)}
  else if(a==='addGroup'){const v=val();if(v){const n=grp(v,[]);n.side=D.side==='girls'?'girls':'boys';c.groups.push(n);opened.add('g:'+n.id);opened.add('s:'+n.id);render();focusAdd(`[data-gid="${n.id}"] textarea`)}}
- else if(a==='addBook'){const v=val();if(v){const n={id:uid(),name:v};c.books.push(n);closed.delete('b:'+n.id);closed.delete('tb:'+n.id);render();toast(`Added book “${v}”`)}}
+ else if(a==='addBook'){const v=val();if(v){const n={id:uid(),name:v,side:SIDE()};c.books.push(n);closed.delete('b:'+n.id);closed.delete('tb:'+n.id);render();toast(`Added book “${v}”`)}}
  else if(a==='delBook'&&g){remember();c.books=c.books.filter(x=>x!==g);c.topics=c.topics.filter(x=>x.bookId!==g.id);c.tests=c.tests.filter(x=>x.bookId!==g.id);render();toast(`Deleted book “${g.name}”`,true)}
  else if(a==='addTopic'&&g){const v=val();if(v){const n={id:uid(),name:v,bookId:g.id,subs:[]};c.topics.push(n);opened.add('t:'+n.id);render();focusAdd(`[data-gid="${n.id}"] .body>.addrow input`)}}
  else if(a==='delTopic'&&g){remember();c.topics=c.topics.filter(x=>x!==g);render();toast(`Deleted topic “${g.name}”`,true)}
