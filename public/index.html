@@ -3,6 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffd84a">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Note Pad">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Note Pad</title>
 <meta name="claude:search" content="A teacher's notebook app for keeping class records on a phone. Sign in with Google and your notebook syncs between devices. Each class has student groups, each with its assigned homework and test and its list of students, a copy-as-text button for sharing, a topics checklist with sub-topics and progress bars, a test schedule with days-left labels, and free notes. Clean white cards with a yellow accent, like a tidy class register or teacher planner.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -44,7 +52,7 @@ input{border:0;background:none;outline:none;font-size:16px;min-height:44px}
 <section class="gate"><div class="gcard"><div class="logo">N</div><h2>Note Pad</h2><p>Your class register: groups, homework, tests, topics and notes, synced between your phone and laptop.</p><button id="signin" class="gbtn"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Sign in with Google</button><p id="gerr" class="gerr" role="alert"></p></div></section>
 <header class="top">
  <div class="wrap">
-  <div class="bar"><h1>Note Pad<small id="sync">Connecting…</small></h1><div class="chips" id="chips"></div><button class="ghost out" id="out">Sign out</button></div>
+  <div class="bar"><h1>Note Pad<small id="sync">Connecting…</small></h1><div class="chips" id="chips"></div><button class="ghost out hidden" id="install">Install</button><button class="ghost out" id="out">Sign out</button></div>
   <nav class="tabs" id="tabs" aria-label="Sections"></nav>
  </div>
 </header>
@@ -64,6 +72,7 @@ body.out .gate{display:grid}
 .bar h1 small{display:block;font-size:11px;font-weight:700;color:var(--ok);white-space:nowrap}
 .bar h1 small.bad{color:var(--no)}
 .out{flex:none;min-height:40px}
+.hidden{display:none!important}
 .head{display:flex;align-items:center;gap:8px;margin:4px 0 12px}
 .head input.ctitle{font-size:30px;font-weight:800;letter-spacing:-.02em;flex:1;min-height:48px;padding:0}
 .ghost{color:var(--mute);font-size:14px;padding:0 12px;border:1px solid var(--line);background:var(--card)}
@@ -222,6 +231,12 @@ addEventListener('offline',()=>status('Offline · saved on this device'));
 $('signin').onclick=()=>{const p=new firebase.auth.GoogleAuthProvider();$('gerr').textContent='';
  auth.signInWithPopup(p).catch(e=>{if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment','auth/cancelled-popup-request'].includes(e.code))auth.signInWithRedirect(p);else if(e.code!=='auth/popup-closed-by-user')$('gerr').textContent='Sign-in failed: '+e.code})};
 $('out').onclick=()=>auth.signOut();
+/* ---------- install as app ---------- */
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+let deferred=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('install').classList.remove('hidden')});
+addEventListener('appinstalled',()=>{deferred=null;$('install').classList.add('hidden');toast('Note Pad installed')});
+$('install').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;$('install').classList.add('hidden')};
 let snap=null;
 function remember(){snap=JSON.stringify(D)}
 const C=()=>D.classes.find(c=>c.id===D.cur)||D.classes[0];
